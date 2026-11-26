@@ -1,5 +1,5 @@
 /*
- * Observatoire Prestaterre — V6.68 — écran de chargement des données.
+ * Observatoire Prestaterre — V6.69 — écran de chargement des données.
  *
  * Un chantier de rénovation en cinq étapes avance avec le chargement réel : diagnostic thermique,
  * isolation de la façade, menuiseries, énergie (panneaux solaires, pompe à chaleur), végétalisation.
@@ -647,6 +647,8 @@
     if (watering) { ctx.fillStyle = '#d5e2e8'; ctx.fillRect(x + 3, y + 10.2, 8, 1); ctx.fillStyle = '#2f7fbf'; ctx.fillRect(x + 3, y + 10.2, 8 * (still ? 0.5 : (t * 0.35) % 1), 1); }
     // V6.44 : petite étiquette « m³ » sous le cadran du compteur (même pendant les mouvements réduits).
     ctx.fillStyle = '#5d7480'; ctx.font = '600 3px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('m³', x + 7, y + 12.6); ctx.textAlign = 'start';
+    // V6.69 : minuscule ombre portée sous le reflet du point de rouille (fixe).
+    ctx.fillStyle = 'rgba(60,30,15,.18)'; ctx.fillRect(x + 1.62, y + 7.56, 0.06, 0.03);
     // V6.68 : minuscule reflet clair sur le point de rouille, sous la tête de clou (fixe).
     ctx.fillStyle = 'rgba(255,235,210,.35)'; ctx.fillRect(x + 1.62, y + 7.5, 0.06, 0.05);
     // V6.67.1 : minuscule point de rouille au bout de la coulure, sous la tête de clou (fixe).

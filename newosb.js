@@ -302,7 +302,7 @@
     const combined=[];
     if(parts.length) combined.push(`Filtres : ${parts.join(' · ')}`);
     if(analytics.length) combined.push(`Analyse croisée : ${analytics.join(' · ')}`);
-    if(String(state.search||'').trim()) combined.push(`Recherche : ${String(state.search).trim()}`);
+    if(String(state.search||'').trim()) combined.push(`Recherche${state.searchPerf?' (labels et performances)':''} : ${String(state.search).trim()}`);
     return combined.join(' | ') || 'Périmètre : ensemble de la base disponible';
   }
   function generatorLaunchScope(){
@@ -1247,11 +1247,14 @@
   let searchParsed={raw:null,alts:[]};
   function searchAlternatives(){
     const raw=String(state.search||'');
-    if(searchParsed.raw!==raw) searchParsed={raw,alts:raw.split(/\s*(?:[,;|]|\bou\b)\s*/i).map(searchTokens).filter(a=>a.length).map(words=>({words,num:words.some(w=>/^\d+$/.test(w))}))};
+    // V6.69 : « | », « ; », « , » ou « ou » = l'une OU l'autre ; « & » ou « ET » (majuscules) = l'une ET l'autre (prioritaire : a & b | c = (a et b) ou c).
+    if(searchParsed.raw!==raw){ const alts=[]; raw.replace(/([A-Za-zÀ-ÿ0-9]),(?=[A-Za-zÀ-ÿ])/g,'$1 ').split(/\s*(?:[,;|]|\bou\b)\s*/i).forEach((part,grp)=>part.split(/\s*&\s*|\s+ET\s+/).map(searchTokens).filter(a=>a.length).forEach(words=>alts.push({words,num:words.some(w=>/^\d+$/.test(w)),grp}))); searchParsed={raw,alts}; }
     return searchParsed.alts;
   }
-  const searchSegmentsCache=new WeakMap();
+  const searchSegmentsCache=new WeakMap(), searchPerfCache=new WeakMap();
+  // V6.69 : recherche limitée aux labels et performances recensés (case « Labels & perf. » à côté de la recherche).
   function searchSegments(o){
+    if(state.searchPerf){ let p=searchPerfCache.get(o); if(!p){ p=[o.mentions,o.performance].flatMap(v=>String(v??'').split(/&lt;br\s*\/?\s*&gt;|<br\s*\/?\s*>|[;|\n]/i)).map(searchTokens).filter(t=>t.length); searchPerfCache.set(o,p); } return p; }
     let segs=searchSegmentsCache.get(o);
     if(!segs){ segs=[o.code,o.name,o.moa,o.moaGroup,o.referential,o.department,o.city,o.nature,o.rawStatus,o.mentions,o.performance,o.tags]
       .flatMap(v=>String(v??'').split(/&lt;br\s*\/?\s*&gt;|<br\s*\/?\s*>|[;|\n]/i)).map(searchTokens).filter(t=>t.length); searchSegmentsCache.set(o,segs); }
@@ -1262,14 +1265,16 @@
   function keywordMatch(o){
     const alts=searchAlternatives(); if(!alts.length) return true;
     const segs=searchSegments(o);
-    return alts.some(a=>a.num?segs.some(seg=>a.words.every(w=>searchHit(seg,w))):a.words.every(w=>segs.some(seg=>searchHit(seg,w))));
+    const hit=a=>a.num||state.searchPerf?segs.some(seg=>a.words.every(w=>searchHit(seg,w))):a.words.every(w=>segs.some(seg=>searchHit(seg,w)));
+    const groups=new Map(); alts.forEach(a=>{ if(!groups.has(a.grp)) groups.set(a.grp,[]); groups.get(a.grp).push(a); });
+    return [...groups.values()].some(g=>g.every(hit));
   }
   // V6.41 : recherche de la vue d'ensemble pour l'onglet Exigences (codes réels), indépendante des autres filtres.
   let keywordCache=null;
   function keywordScope(){
     const q=norm(state.search); if(!q) return null;
     const raw=runtime().connected?engine.getOperations():engine.getDemoOperations(), anon=!!privacy()?.enabled?.();
-    const key=`${q}\u0001${[...state.searchExcluded].join('\u0002')}\u0001${anon}`;
+    const key=`${q}\u0001${state.searchPerf?'perf':''}\u0001${[...state.searchExcluded].join('\u0002')}\u0001${anon}`;
     if(keywordCache&&keywordCache.raw===raw&&keywordCache.key===key) return keywordCache.scope;
     const ops=sourceOperations().filter(o=>keywordMatch(o)&&!state.searchExcluded.has(String(o.code)));
     let codes=ops.map(o=>String(o.code||'').trim()).filter(Boolean);
@@ -3672,6 +3677,9 @@
   document.getElementById('obsReportsNav')?.addEventListener('click',()=>changePage('reports'));
   document.getElementById('obsResetFilters')?.addEventListener('click',()=>preserveUiScroll(()=>{Object.keys(state.filters).forEach(k=>state.filters[k]=[]);state.filterSearch={};state.openGlobalFilter='';state.autoMoaFromGroup=[];state.crossFilters=[];state.performanceMatrixMentions=[];state.performanceMatrixPerformances=[];state.matrixSearch={mention:'',performance:''};resetTerritoryMapFocus();state.search='';if(searchEl)searchEl.value='';renderFilters();renderPage();}));
   searchEl?.addEventListener('input',e=>{state.search=e.target.value||'';renderPage();});
+  const searchPerfEl=document.getElementById('obsSearchPerf');
+  try{ state.searchPerf=localStorage.getItem('newosb.searchPerf.v1')==='1'; }catch{} if(searchPerfEl) searchPerfEl.checked=!!state.searchPerf;
+  searchPerfEl?.addEventListener('change',e=>{state.searchPerf=e.target.checked;try{localStorage.setItem('newosb.searchPerf.v1',state.searchPerf?'1':'0');}catch{}renderPage();});
   document.getElementById('obsSourceBtn')?.addEventListener('click',()=>engine.showDataSource());
   document.getElementById('obsDemoConnect')?.addEventListener('click',()=>engine.showDataSource());
   document.getElementById('obsRefreshBtn')?.addEventListener('click',async()=>{if(runtime().connected||engine.sourceConfigured()){try{await engine.refresh();}catch{}}else engine.showDataSource();});

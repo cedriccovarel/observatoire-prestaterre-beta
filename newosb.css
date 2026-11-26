@@ -1709,3 +1709,6 @@ tr.is-provisional .req-compat-bar i{background:#e0b44d}
 
 /* V6.68 : cocher / décocher tous les résultats d'une recherche (mentions × performances) */
 .obs-matrix-bulk{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}.obs-matrix-bulk[hidden]{display:none}.obs-matrix-bulk button{font:inherit;font-size:12px;padding:3px 8px;border:1px solid #0b5d43;border-radius:6px;background:#fff;color:#0b5d43;cursor:pointer}.obs-matrix-bulk button:first-child{background:#0b5d43;color:#fff}
+
+/* V6.69 : recherche limitée aux labels et performances */
+.obs-search-perf{display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;color:inherit;cursor:pointer}.obs-search-perf input{margin:0}

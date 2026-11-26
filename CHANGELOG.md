@@ -3,6 +3,14 @@
 
 
 
+
+## V6.69 — 27/11/2026
+
+- **Recherche générale** : case « Labels & perf. seulement » — la recherche ne porte que sur les labels et performances recensés (tous les mots d’une expression dans le même intitulé) et filtre tout l’Observatoire.
+- **Recherche ET / OU** : « & » (ou « ET » en majuscules) exige toutes les expressions — `cep -10% & Cep,nr -10%` ne garde que les projets qui ont les deux ; « | », « ; », « , » ou « ou » gardent l’une ou l’autre. « & » est prioritaire : `a & b | c` = (a et b) ou c. Choix mémorisé sur le poste.
+- **Recherche** : une virgule collée entre deux lettres (« Cep,nr ») fait partie du mot et ne sépare plus deux recherches.
+- **Écran de chargement** : minuscule ombre portée sous le reflet du point de rouille.
+
 ## V6.68 — 26/11/2026
 
 - **Labels et performances › Mentions × performances** : recherche à plusieurs expressions (« | », « ; » ou « ou » : l’une ou l’autre), nombres comparés en mots entiers (« 10 » ne trouve plus « 100 ») ; boutons « Cocher les N résultats » / « Décocher les résultats » pour sélectionner d’un coup des intitulés proches (ex. « Cep -10% » et « Cep nr -10% »).
