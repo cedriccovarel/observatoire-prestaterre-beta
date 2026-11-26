@@ -2,6 +2,12 @@
 
 
 
+
+## V6.68 — 26/11/2026
+
+- **Labels et performances › Mentions × performances** : recherche à plusieurs expressions (« | », « ; » ou « ou » : l’une ou l’autre), nombres comparés en mots entiers (« 10 » ne trouve plus « 100 ») ; boutons « Cocher les N résultats » / « Décocher les résultats » pour sélectionner d’un coup des intitulés proches (ex. « Cep -10% » et « Cep nr -10% »).
+- **Écran de chargement** : minuscule reflet clair sur le point de rouille sous la tête de clou.
+
 ## V6.67.1 — 26/11/2026
 
 - **Correctif de lenteur** : la V6.67 préparait et envoyait à Obslide tous les contrats hors périmètre à chaque ouverture du Générateur de rapports (plusieurs milliers de lignes), ce qui figeait l'Observatoire et Obslide. Ils ne sont plus envoyés qu'à la demande d'Obslide (case « Limiter au périmètre Observatoire » décochée). L'ouverture redevient aussi rapide qu'en V6.66.

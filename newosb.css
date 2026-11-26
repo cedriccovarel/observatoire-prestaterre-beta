@@ -1706,3 +1706,6 @@ tr.is-provisional .req-compat-bar i{background:#e0b44d}
 .obs-pres-items .obs-margin-code,.obs-pres-items .obs-margin-scale em,.obs-pres-items .obs-margin-foot,.obs-pres-items .obs-margin-over em{font-size:calc(9.5px*var(--pres-cap-text,1))}
 .obs-pres-items .obs-margin-read>small.obs-margin-quart{display:inline-flex;flex-wrap:wrap;gap:0 8px}
 .obs-pres-items .obs-margin-qtick em{width:auto;left:0;transform:translateX(-50%);white-space:nowrap}
+
+/* V6.68 : cocher / décocher tous les résultats d'une recherche (mentions × performances) */
+.obs-matrix-bulk{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}.obs-matrix-bulk[hidden]{display:none}.obs-matrix-bulk button{font:inherit;font-size:12px;padding:3px 8px;border:1px solid #0b5d43;border-radius:6px;background:#fff;color:#0b5d43;cursor:pointer}.obs-matrix-bulk button:first-child{background:#0b5d43;color:#fff}

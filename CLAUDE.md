@@ -20,6 +20,7 @@ qualité du rendu, nouvel élément, mouvement plus vivant, accessibilité, perf
 |---|---|
 | V6.22 | Écran de chargement : bâtiment de 1955, technicien, CO₂ capté dans la barre. |
 | V6.23 | Chantier en 5 étapes, ciel qui s'éclaircit, arbres, oiseaux ; barre unique OPERATIONS + RAPPORT. |
+| V6.68 | Minuscule reflet clair sur le point de rouille sous la tête de clou. |
 | V6.67.1 | Minuscule point de rouille au bout de la coulure sous la tête de clou. |
 | V6.67 | Minuscule coulure grise sous la tête de clou du compteur d'eau (rouille diluée). |
 | V6.66 | Minuscule éraflure claire sur l'enduit au-dessus de la tête de clou du compteur d'eau. |
