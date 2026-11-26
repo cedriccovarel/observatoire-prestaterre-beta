@@ -1,5 +1,11 @@
 # Historique
 
+
+## V6.67 — 26/11/2026
+
+- **Générateur de rapports (Obslide)** : en plus des opérations du périmètre filtré, l'Observatoire transmet les autres contrats disponibles (`otherOperationRows`, mêmes lignes source, anonymisées si besoin, sans doublon). Obslide V29.25 propose la case « Limiter au périmètre Observatoire » : décochée, ses slides portent sur tous les contrats. Les exigences transmises restent celles du périmètre affiché.
+- **Écran de chargement** : minuscule coulure grise sous la tête de clou du compteur d'eau.
+
 ## V6.66 — Publication depuis TotalRecoll
 - TotalRecoll publie son tableau recollé (export Salesforce « Suivi tous contrats enrichi » complété par ExtracTerre) dans l'onglet
   OPERATIONS, avec la clé de l'Observatoire : plus de copier-coller dans la Sheet. Les liens partagés lisent ces nouvelles données.

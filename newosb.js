@@ -343,12 +343,16 @@
     const ops=filteredOperations();
     const operationRows=ops.map(o=>o.raw||(Array.isArray(o.rawRows)?o.rawRows[0]:null)).filter(r=>r&&typeof r==='object').map(r=>({...r}));
     const operationCodes=ops.map(o=>String(o.code||'')).filter(Boolean);
+    // V6.67 : contrats disponibles hors du périmètre filtré (même source, mêmes lignes, anonymisées si besoin) : Obslide
+    // les utilise quand l'utilisateur décoche « Limiter au périmètre Observatoire ». Envoyés une seule fois, sans doublon.
+    const inScope=new Set(operationCodes);
+    const otherOperationRows=sourceOperations().filter(o=>!inScope.has(String(o.code||''))).map(o=>o.raw||(Array.isArray(o.rawRows)?o.rawRows[0]:null)).filter(r=>r&&typeof r==='object').map(r=>({...r}));
     const visible=window.NEWOSB_REQUIREMENTS?.status?.().connected?window.NEWOSB_REQUIREMENTS.exportVisibleRows?.():null;
     const rows=(visible?.rows||[]).map(r=>{
       const x=anon&&P.anonymizeRequirementRow?{...P.anonymizeRequirementRow(r),evaluationCode:P.evaluationCode?P.evaluationCode(r.evaluationCode):P.id(r.evaluationCode,'EVA')}:r;
       return [x.evaluationCode,x.operationCode,x.requirement||x.requirementLabel,x.requirementCode,x.requirementValidated,x.status,x.referential,x.referentialVersion,x.moa,x.mentions,x.region,x.operationYear||'',x.target||'',anon?'':x.profile||'',x.associatedRequirementReferenceTitle||x.requirementReference||''].map(v=>String(v??''));   // profil (nom de client) non transmis en mode anonymisé
     });
-    return {operationRows,operationCodes,operationCount:ops.length,requirements:rows.length?{headers:OBSLIDE_REQ_HEADERS,rows,summary:visible.summary,evaluations:visible.evaluations}:null,anonymized:anon,summary:scope?.summary||''};
+    return {operationRows,otherOperationRows,operationCodes,operationCount:ops.length,requirements:rows.length?{headers:OBSLIDE_REQ_HEADERS,rows,summary:visible.summary,evaluations:visible.evaluations}:null,anonymized:anon,summary:scope?.summary||''};
   }
   async function cloneAsPortableHtml(node){
     const clone=node.cloneNode(true);
