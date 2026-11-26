@@ -336,6 +336,12 @@
   // affichées (filtres globaux) et lignes RAPPORT affichées par l'onglet Exigences (ses filtres), anonymisées si besoin.
   // Transmises de fenêtre à fenêtre, en mémoire, uniquement à la même origine (rien n'est stocké).
   const OBSLIDE_REQ_HEADERS=['Évaluation: Code interne','Évaluation: Opération: Code interne','Exigence associée: Nom',"Code d'exigence",'Exigence validée','Évaluation: Statut','Évaluation: Opération: Référentiel: Nom du référentiel','Évaluation: Opération: Version du référentiel applicable: Version',"Évaluation: Opération: Maître d'ouvrage: Nom de la société",'Évaluation: Opération: Mentions','Évaluation: Opération: Région','Évaluation: Opération: Année','Cible','Évaluation: Opération: Profil spécifique','Exigence associée: Exigence de référence: Intitulé'];
+  // V6.67.1 : contrats disponibles hors du périmètre filtré (mêmes lignes source, anonymisées si besoin), préparés
+  // SEULEMENT quand Obslide les demande (case « Limiter au périmètre Observatoire » décochée) : l'ouverture reste aussi rapide qu'avant.
+  function generatorOtherRows(scope){
+    const inScope=new Set(filteredOperations().map(o=>String(o.code||'')));
+    return sourceOperations().filter(o=>!inScope.has(String(o.code||''))).map(o=>o.raw||(Array.isArray(o.rawRows)?o.rawRows[0]:null)).filter(r=>r&&typeof r==='object').map(r=>({...r}));
+  }
   function generatorHandoffData(scope){
     const P=privacy(),anon=!!P?.enabled?.();
     // Lignes source (une par opération affichée, anonymisées si besoin) : Obslide les convertit avec son propre
@@ -343,16 +349,12 @@
     const ops=filteredOperations();
     const operationRows=ops.map(o=>o.raw||(Array.isArray(o.rawRows)?o.rawRows[0]:null)).filter(r=>r&&typeof r==='object').map(r=>({...r}));
     const operationCodes=ops.map(o=>String(o.code||'')).filter(Boolean);
-    // V6.67 : contrats disponibles hors du périmètre filtré (même source, mêmes lignes, anonymisées si besoin) : Obslide
-    // les utilise quand l'utilisateur décoche « Limiter au périmètre Observatoire ». Envoyés une seule fois, sans doublon.
-    const inScope=new Set(operationCodes);
-    const otherOperationRows=sourceOperations().filter(o=>!inScope.has(String(o.code||''))).map(o=>o.raw||(Array.isArray(o.rawRows)?o.rawRows[0]:null)).filter(r=>r&&typeof r==='object').map(r=>({...r}));
     const visible=window.NEWOSB_REQUIREMENTS?.status?.().connected?window.NEWOSB_REQUIREMENTS.exportVisibleRows?.():null;
     const rows=(visible?.rows||[]).map(r=>{
       const x=anon&&P.anonymizeRequirementRow?{...P.anonymizeRequirementRow(r),evaluationCode:P.evaluationCode?P.evaluationCode(r.evaluationCode):P.id(r.evaluationCode,'EVA')}:r;
       return [x.evaluationCode,x.operationCode,x.requirement||x.requirementLabel,x.requirementCode,x.requirementValidated,x.status,x.referential,x.referentialVersion,x.moa,x.mentions,x.region,x.operationYear||'',x.target||'',anon?'':x.profile||'',x.associatedRequirementReferenceTitle||x.requirementReference||''].map(v=>String(v??''));   // profil (nom de client) non transmis en mode anonymisé
     });
-    return {operationRows,otherOperationRows,operationCodes,operationCount:ops.length,requirements:rows.length?{headers:OBSLIDE_REQ_HEADERS,rows,summary:visible.summary,evaluations:visible.evaluations}:null,anonymized:anon,summary:scope?.summary||''};
+    return {operationRows,othersAvailable:true,operationCodes,operationCount:ops.length,requirements:rows.length?{headers:OBSLIDE_REQ_HEADERS,rows,summary:visible.summary,evaluations:visible.evaluations}:null,anonymized:anon,summary:scope?.summary||''};
   }
   async function cloneAsPortableHtml(node){
     const clone=node.cloneNode(true);
@@ -3670,7 +3672,7 @@
   document.getElementById('obsSourceBtn')?.addEventListener('click',()=>engine.showDataSource());
   document.getElementById('obsDemoConnect')?.addEventListener('click',()=>engine.showDataSource());
   document.getElementById('obsRefreshBtn')?.addEventListener('click',async()=>{if(runtime().connected||engine.sourceConfigured()){try{await engine.refresh();}catch{}}else engine.showDataSource();});
-  document.getElementById('obsGeneratorBtn')?.addEventListener('click',()=>{const scope=generatorLaunchScope();engine.openGenerator(scope,()=>generatorHandoffData(scope));});
+  document.getElementById('obsGeneratorBtn')?.addEventListener('click',()=>{const scope=generatorLaunchScope();engine.openGenerator(scope,()=>generatorHandoffData(scope),()=>generatorOtherRows(scope));});
   document.querySelectorAll('[data-obs-drawer-close="1"]').forEach(el=>el.addEventListener('click',closeDrawer));
   drawerTabs?.addEventListener('click',e=>{const b=e.target.closest('[data-drawer-tab]');if(!b)return;state.drawerTab=b.dataset.drawerTab;renderDrawer();});
   drawerBody?.addEventListener('click',e=>{const gm=e.target.closest('[data-group-moa]');if(gm){state.activeGroupMoa=gm.dataset.groupMoa;state.operationsPage=1;renderDrawer();return;}const gb=e.target.closest('[data-group-back]');if(gb){state.activeGroupMoa='';state.operationsPage=1;renderDrawer();return;}const opPager=e.target.closest('[data-table-page="operations"][data-page]');if(opPager&&state.activeMoaGroup){state.operationsPage=Math.max(1,Number(opPager.dataset.page)||1);renderDrawer();return;}const opLink=e.target.closest('[data-op-code]');if(opLink&&state.activeMoaGroup){openOperation(opLink.dataset.opCode);return;}const view=e.target.closest('[data-table-view="raw"][data-view]');if(view){state.rawView=view.dataset.view==='tiles'?'tiles':'list';renderDrawer();return;}const pager=e.target.closest('[data-table-page="raw"][data-page]');if(!pager)return;state.rawPage=Math.max(1,Number(pager.dataset.page)||1);renderDrawer();});
@@ -3836,7 +3838,7 @@
     const ls=e.target.closest('[data-label-status]');if(ls){state.labelStatusView=ls.dataset.labelStatus;preserveUiScroll(()=>renderPage());return;}
     if(e.target.closest('[data-kw-reset]')){state.searchExcluded.clear();preserveUiScroll(()=>renderPage());return;}
     const op=e.target.closest('[data-op-code]'); if(op){openOperation(op.dataset.opCode);return;}
-    if(e.target.closest('[data-open-generator]')){const scope=generatorLaunchScope();engine.openGenerator(scope,()=>generatorHandoffData(scope));return;}
+    if(e.target.closest('[data-open-generator]')){const scope=generatorLaunchScope();engine.openGenerator(scope,()=>generatorHandoffData(scope),()=>generatorOtherRows(scope));return;}
     if(e.target.closest('[data-open-source]')){engine.showDataSource();return;}
     if(e.target.closest('[data-export-current]')){exportCurrentCsv();return;}
   });

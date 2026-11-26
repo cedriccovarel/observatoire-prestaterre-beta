@@ -23,9 +23,11 @@ const MAP_GEOJSON_URLS = [
   // opérations affichées et les lignes RAPPORT correspondantes. Rien n'est écrit dans le stockage.
   const dataGeneratorHandoffs=new Map();
   window.addEventListener('message',e=>{
-    if(e.origin!==location.origin||e.data?.type!=='obslide-ready')return;
+    if(e.origin!==location.origin||!['obslide-ready','obslide-need-others'].includes(e.data?.type))return;
     const h=dataGeneratorHandoffs.get(String(e.data.token||''));
     if(!h||e.source!==h.win)return;
+    // V6.67.1 : contrats hors périmètre envoyés à la demande d'Obslide seulement (case « Limiter au périmètre » décochée)
+    if(e.data.type==='obslide-need-others'){ try{ const rows=typeof h.buildOthers==='function'?h.buildOthers():[]; h.win.postMessage({type:'newosb-generator-others',token:e.data.token,otherOperationRows:rows},location.origin); }catch(err){console.warn('NEWOSB contrats hors périmètre pour Obslide :',err);} return; }
     try{if(!h.payload)h.payload=h.build();h.win.postMessage({type:'newosb-generator-data',token:e.data.token,...h.payload},location.origin);}
     catch(err){console.warn('NEWOSB remise des données à Obslide :',err);}
   });
@@ -7597,7 +7599,7 @@ Exemple 2	9">${esc(model.importPaste || '')}</textarea></div>
     sourceConfigured(){try{return JSON.parse(localStorage.getItem(DATA_SOURCE_STORAGE_KEY)||'null');}catch{return null;}},
     // V6.25 : le bouton « Générateur de rapports » ouvre la dernière version d'Obslide (site publié du dépôt
     // obslide). Si ce site ne répond pas, la copie intégrée generator.html est ouverte à la place.
-    openGenerator(scope,buildData){
+    openGenerator(scope,buildData,buildOthers){
       let query='';
       // V6.64 : le jeton est TOUJOURS transmis. Le stockage du navigateur est partagé par tous les sites de
       // cedriccovarel.github.io ; s'il est plein, l'enregistrement du périmètre échoue, mais Obslide reçoit quand même
@@ -7617,7 +7619,7 @@ Exemple 2	9">${esc(model.importPaste || '')}</textarea></div>
       const w=window.open('about:blank','_blank');
       if(!w){window.open(latest,'_blank');return;}
       const token=(query.match(/newosbScope=([^&]+)/)||[])[1];
-      if(token&&typeof buildData==='function')dataGeneratorHandoffs.set(decodeURIComponent(token),{win:w,build:buildData,payload:null});
+      if(token&&typeof buildData==='function')dataGeneratorHandoffs.set(decodeURIComponent(token),{win:w,build:buildData,buildOthers,payload:null});
       while(dataGeneratorHandoffs.size>3)dataGeneratorHandoffs.delete(dataGeneratorHandoffs.keys().next().value);
       fetch(OBSLIDE_URL,{method:'HEAD',cache:'no-store'}).then(r=>r.ok?latest:legacy,()=>legacy).then(u=>{try{w.location.replace(u);}catch{w.location.href=u;}});
     },

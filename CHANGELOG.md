@@ -1,6 +1,12 @@
 # Historique
 
 
+
+## V6.67.1 — 26/11/2026
+
+- **Correctif de lenteur** : la V6.67 préparait et envoyait à Obslide tous les contrats hors périmètre à chaque ouverture du Générateur de rapports (plusieurs milliers de lignes), ce qui figeait l'Observatoire et Obslide. Ils ne sont plus envoyés qu'à la demande d'Obslide (case « Limiter au périmètre Observatoire » décochée). L'ouverture redevient aussi rapide qu'en V6.66.
+- **Écran de chargement** : minuscule point de rouille au bout de la coulure sous la tête de clou.
+
 ## V6.67 — 26/11/2026
 
 - **Générateur de rapports (Obslide)** : en plus des opérations du périmètre filtré, l'Observatoire transmet les autres contrats disponibles (`otherOperationRows`, mêmes lignes source, anonymisées si besoin, sans doublon). Obslide V29.25 propose la case « Limiter au périmètre Observatoire » : décochée, ses slides portent sur tous les contrats. Les exigences transmises restent celles du périmètre affiché.
