@@ -4,6 +4,11 @@
 
 
 
+## V6.71 — 30/11/2026
+
+- **Générateur de rapports (Obslide)** : les opérations sans code interne (regroupées par numéro de contrat) sont bien transmises quand « Limiter au périmètre Observatoire » est décoché. Avant, elles partageaient toutes le même code vide et aucune n’était envoyée dès qu’une seule figurait dans le périmètre (ex. contrats annulés sans code).
+- **Contrôle de réception** : l’envoi vers Obslide indique le nombre d’opérations et de lignes de toute la base ; Obslide signale les opérations qu’il n’a pas reçues (Obslide V29.28.3).
+
 ## V6.70 — 30/11/2026
 
 - **Générateur de rapports (Obslide)** : tous les contrats de chaque opération sont transmis (avant : seulement le premier). Obslide reçoit ainsi les contrats annulés, abandonnés ou en version préliminaire d’une opération qui a aussi un contrat actif ; les contrats hors périmètre (case « Limiter au périmètre Observatoire » décochée) sont eux aussi transmis en entier. Les codes du périmètre ne changent pas.

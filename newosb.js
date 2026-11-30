@@ -341,9 +341,12 @@
   // V6.70 : tous les contrats de chaque opération (rawRows), pas seulement le premier — Obslide reçoit ainsi les contrats
   // annulés, abandonnés ou en version préliminaire d'une opération qui a aussi un contrat actif.
   const generatorContractRows=o=>(Array.isArray(o?.rawRows)&&o.rawRows.length?o.rawRows:(o?.raw?[o.raw]:[])).filter(r=>r&&typeof r==='object').map(r=>({...r}));
+  // V6.71 : même clé que le regroupement des lignes (code interne, sinon n° de contrat, sinon nom). Avant : comparaison sur le
+  // seul code — toutes les opérations sans code partageaient le code vide et n'étaient jamais transmises dès qu'une était dans le périmètre.
+  const generatorOpKey=o=>{const c=String(o?.code||'').trim(),n=String(o?.contractNumber||'').trim();return c?'code:'+c.toLowerCase():n?'contrat:'+n.toLowerCase():'nom:'+String(o?.name||'').trim().toLowerCase();};
   function generatorOtherRows(scope){
-    const inScope=new Set(filteredOperations().map(o=>String(o.code||'')));
-    return sourceOperations().filter(o=>!inScope.has(String(o.code||''))).flatMap(generatorContractRows);
+    const inScope=new Set(filteredOperations().map(generatorOpKey));
+    return sourceOperations().filter(o=>!inScope.has(generatorOpKey(o))).flatMap(generatorContractRows);
   }
   function generatorHandoffData(scope){
     const P=privacy(),anon=!!P?.enabled?.();
@@ -357,7 +360,9 @@
       const x=anon&&P.anonymizeRequirementRow?{...P.anonymizeRequirementRow(r),evaluationCode:P.evaluationCode?P.evaluationCode(r.evaluationCode):P.id(r.evaluationCode,'EVA')}:r;
       return [x.evaluationCode,x.operationCode,x.requirement||x.requirementLabel,x.requirementCode,x.requirementValidated,x.status,x.referential,x.referentialVersion,x.moa,x.mentions,x.region,x.operationYear||'',x.target||'',anon?'':x.profile||'',x.associatedRequirementReferenceTitle||x.requirementReference||''].map(v=>String(v??''));   // profil (nom de client) non transmis en mode anonymisé
     });
-    return {operationRows,othersAvailable:true,operationCodes,operationCount:ops.length,requirements:rows.length?{headers:OBSLIDE_REQ_HEADERS,rows,summary:visible.summary,evaluations:visible.evaluations}:null,anonymized:anon,summary:scope?.summary||''};
+    // V6.71 : décompte de toute la base chargée par l'Observatoire, pour qu'Obslide vérifie qu'il a tout reçu (case décochée)
+    const all=sourceOperations(), sourceStats={operations:all.length,rows:all.reduce((n,o)=>n+(Array.isArray(o.rawRows)&&o.rawRows.length?o.rawRows.length:1),0),inScope:ops.length};
+    return {operationRows,othersAvailable:true,operationCodes,operationCount:ops.length,sourceStats,requirements:rows.length?{headers:OBSLIDE_REQ_HEADERS,rows,summary:visible.summary,evaluations:visible.evaluations}:null,anonymized:anon,summary:scope?.summary||''};
   }
   async function cloneAsPortableHtml(node){
     const clone=node.cloneNode(true);
