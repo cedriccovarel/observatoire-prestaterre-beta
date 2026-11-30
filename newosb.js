@@ -338,16 +338,19 @@
   const OBSLIDE_REQ_HEADERS=['Évaluation: Code interne','Évaluation: Opération: Code interne','Exigence associée: Nom',"Code d'exigence",'Exigence validée','Évaluation: Statut','Évaluation: Opération: Référentiel: Nom du référentiel','Évaluation: Opération: Version du référentiel applicable: Version',"Évaluation: Opération: Maître d'ouvrage: Nom de la société",'Évaluation: Opération: Mentions','Évaluation: Opération: Région','Évaluation: Opération: Année','Cible','Évaluation: Opération: Profil spécifique','Exigence associée: Exigence de référence: Intitulé'];
   // V6.67.1 : contrats disponibles hors du périmètre filtré (mêmes lignes source, anonymisées si besoin), préparés
   // SEULEMENT quand Obslide les demande (case « Limiter au périmètre Observatoire » décochée) : l'ouverture reste aussi rapide qu'avant.
+  // V6.70 : tous les contrats de chaque opération (rawRows), pas seulement le premier — Obslide reçoit ainsi les contrats
+  // annulés, abandonnés ou en version préliminaire d'une opération qui a aussi un contrat actif.
+  const generatorContractRows=o=>(Array.isArray(o?.rawRows)&&o.rawRows.length?o.rawRows:(o?.raw?[o.raw]:[])).filter(r=>r&&typeof r==='object').map(r=>({...r}));
   function generatorOtherRows(scope){
     const inScope=new Set(filteredOperations().map(o=>String(o.code||'')));
-    return sourceOperations().filter(o=>!inScope.has(String(o.code||''))).map(o=>o.raw||(Array.isArray(o.rawRows)?o.rawRows[0]:null)).filter(r=>r&&typeof r==='object').map(r=>({...r}));
+    return sourceOperations().filter(o=>!inScope.has(String(o.code||''))).flatMap(generatorContractRows);
   }
   function generatorHandoffData(scope){
     const P=privacy(),anon=!!P?.enabled?.();
     // Lignes source (une par opération affichée, anonymisées si besoin) : Obslide les convertit avec son propre
     // code, comme pour sa propre source, ce qui garantit des slides cohérentes.
     const ops=filteredOperations();
-    const operationRows=ops.map(o=>o.raw||(Array.isArray(o.rawRows)?o.rawRows[0]:null)).filter(r=>r&&typeof r==='object').map(r=>({...r}));
+    const operationRows=ops.flatMap(generatorContractRows);
     const operationCodes=ops.map(o=>String(o.code||'')).filter(Boolean);
     const visible=window.NEWOSB_REQUIREMENTS?.status?.().connected?window.NEWOSB_REQUIREMENTS.exportVisibleRows?.():null;
     const rows=(visible?.rows||[]).map(r=>{

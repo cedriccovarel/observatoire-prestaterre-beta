@@ -4,6 +4,10 @@
 
 
 
+## V6.70 — 30/11/2026
+
+- **Générateur de rapports (Obslide)** : tous les contrats de chaque opération sont transmis (avant : seulement le premier). Obslide reçoit ainsi les contrats annulés, abandonnés ou en version préliminaire d’une opération qui a aussi un contrat actif ; les contrats hors périmètre (case « Limiter au périmètre Observatoire » décochée) sont eux aussi transmis en entier. Les codes du périmètre ne changent pas.
+
 ## V6.69 — 27/11/2026
 
 - **Recherche générale** : case « Labels & perf. seulement » — la recherche ne porte que sur les labels et performances recensés (tous les mots d’une expression dans le même intitulé) et filtre tout l’Observatoire.
