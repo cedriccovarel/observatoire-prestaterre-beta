@@ -843,6 +843,21 @@ atest('V6.39 : « Compteur général d’eau » (Rénovation) et « Compteurs d�
   const names = new Set(m.api.exportVisibleRows().rows.map(r => r.requirement));
   assert.deepStrictEqual([...names], ['4.1.1 - Compteurs d’eau par bâtiment et par type d’usage']);
 });
+atest('V6.72 : « Charte « Chantier à faibles nuisances » » d’une version M = cible 2 (pas l’ancien numéro 3.1) ; exigence seulement ancienne = cible validée + repère « ancienne version »', async () => {
+  const LM = ['BEE Logement Neuf', 'Version M'], LD = ['BEE Logement Neuf', 'Version du 15/01/2024'];
+  const rows = [['3.1 - Charte «\u00a0Chantier à faibles nuisances »', 'EVA-K1', 'Promoteur A', 'OP-0901', ...LM, 'Bretagne', '35', '3.1', '', 'En cours', ''],
+    ['2.3.1 - Charte Chantier à faibles nuisances', 'EVA-K2', 'Promoteur A', 'OP-0902', ...LD, 'Bretagne', '35', '2.3.1', '', 'En cours', ''],
+    ['4.C.1 - Bbio renforcé', 'EVA-K3', 'Promoteur A', 'OP-0903', ...LM, 'Bretagne', '35', '4.C.1', '', 'En cours', ''],
+    ['4.5.1 - Exigence datée hors catalogue', 'EVA-K4', 'Promoteur A', 'OP-0904', ...LD, 'Bretagne', '35', '4.5.1', '', 'En cours', ''],
+    ['7.1 - Exigence datée hors catalogue', 'EVA-K5', 'Promoteur A', 'OP-0905', ...LM, 'Bretagne', '35', '7.1', '', 'En cours', '']];
+  const m = reqModule(rows); await m.connect();
+  const t = Object.fromEntries(m.api.exportVisibleRows().rows.map(r => [r.evaluationCode, r.target]));
+  assert.strictEqual(t['EVA-K1'], '2'); assert.strictEqual(t['EVA-K2'], '2');
+  assert.strictEqual(t['EVA-K3'], '3', 'version M hors catalogue : cible validée (Bbio renforcé → 3)');
+  assert.strictEqual(t['EVA-K4'], '4', 'version datée : sa numérotation');
+  assert.strictEqual(t['EVA-K5'], '4', 'même exigence en version M : cible de la version datée');
+  m.api.render && (() => { const html = m.api.render(); if (typeof html === 'string' && html.includes('Bbio renforcé')) assert(html.includes('req-legacy')); })();
+});
 atest('V6.40 : un clic sur un résultat de recherche liste les opérations concernées, qui ouvrent la fiche', async () => {
   const row = (req, ev, moa, op, rv) => [req, ev, moa, op, ...rv, 'Bretagne', '35', req.slice(0, 5), '', 'En cours', ''];
   const m = reqModule([row('2.4.6 - Gestion des eaux pluviales', 'EVA-P1', 'Promoteur A', 'OP-0801', LN), row('2.4.6 - Gestion des eaux pluviales', 'EVA-P2', 'Bailleur <b>C</b>', 'OP-0802', LR),

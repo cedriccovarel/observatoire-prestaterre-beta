@@ -4,6 +4,13 @@
 
 
 
+## V6.72 — 02/12/2026
+
+- **Exigences › répartition par cible** : une exigence est classée dans la cible du référentiel 2026 même si son intitulé diffère par les guillemets ou la ponctuation (« Charte « Chantier à faibles nuisances » » des versions M / N / O = Charte "Chantier à faibles nuisances"). Avant, l’ancien numéro « 3.1 » la plaçait en cible 3 : les exigences « Chantier à faibles nuisances » (charte, mission de suivi, bilan) sont désormais toutes en cible 2, en Neuf et en Rénovation.
+- **Exigences des anciennes versions** : hors catalogue 2026, la cible vient de la numérotation des versions datées du référentiel (2022 et après, même structure en 4 cibles) ; la numérotation des versions à lettre (A à O), différente, n’est plus utilisée. Une exigence qui n’existe que dans ces anciennes versions reste « non classée » tant que sa cible n’est pas validée (table LEGACY_TARGETS de requirements.js). Contrôle sur l’export Salesforce du 24/09/2026 : une seule cible par exigence, 487 lignes sur 30 751 non classées (31 exigences anciennes, à valider). Obslide reçoit la colonne « Cible » ainsi calculée.
+- **Exigences des anciennes versions (validé le 02/12/2026)** : 22 exigences qui n’existent que dans les versions à lettre (avant 2022) sont classées d’après les thèmes des référentiels 2026 — cible 1 : liste des contraintes, fonctionnement du site, mention Gestion globale ; cible 2 : chantier (suivi des consommations, bennes de tri, panneau d’information, poussières, recyclage des déchets niveaux A et C), végétation persistante au nord ; cible 3 : Bbio renforcé, compteurs d’énergie par usage, minuteurs / détecteurs de présence, coupe-veille, raccord eau chaude lave-linge, isolant d’origine renouvelable, bois d’une ressource locale ; cible 4 : proximité des services et transports, câbles blindés, qualité de l’air intérieur – suivi. Elles portent le repère « ancienne version » (survol : explication de leur effectif faible).
+- **Écran de chargement** : minuscule reflet clair sur le verre du cadran du compteur d’eau.
+
 ## V6.71 — 30/11/2026
 
 - **Générateur de rapports (Obslide)** : les opérations sans code interne (regroupées par numéro de contrat) sont bien transmises quand « Limiter au périmètre Observatoire » est décoché. Avant, elles partageaient toutes le même code vide et aucune n’était envoyée dès qu’une seule figurait dans le périmètre (ex. contrats annulés sans code).

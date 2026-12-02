@@ -265,28 +265,89 @@
   function themeColor(t){return THEME_COLORS[String(t)]||'#16864f';}
   function reqCode(v){const m=String(v||'').match(/\b([1-4]\.\d+\.\d+)\b/);return m?m[1]:'';}
   function reqLabel(v){return String(v||'').replace(/^\s*[1-4]\.[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)?\s*[-.–—:]?\s*/,'').trim();}
+  // Exigences des seules anciennes versions (A à O), sans équivalent dans le catalogue 2026 : cible validée par l'utilisateur
+  // le 02/12/2026 (répartition proposée d'après les thèmes des référentiels 2026). Clé : nature|intitulé de référence (titleKey).
+  // Ces exigences portent le repère « ancienne version » : leur effectif est faible car elles ne sont plus au référentiel.
+  const LEGACY_TARGETS=new Map([
+    ['renovation|minuteurs et ou detecteurs de presence','3'],
+    ['renovation|compteurs d energie par usage','3'],
+    ['neuf|bbio renforce','3'],
+    ['neuf|proximite des services et transports en commun','4'],
+    ['neuf|mise en place de vegetation persistante au nord','2'],
+    ['neuf|liste des contraintes','1'],
+    ['neuf|fonctionnement du site','1'],
+    ['neuf|minuteurs et ou detecteurs de presence','3'],
+    ['neuf|suivi des consommations d eau et d electricite du chantier','2'],
+    ['neuf|bennes de tri selectif ou tri sur dechets en melange','2'],
+    ['neuf|mise en place de coupe veille','3'],
+    ['neuf|mise en place d un panneau d information','2'],
+    ['neuf|limitation des emissions de poussiere','2'],
+    ['neuf|utilisation d isolant d origine renouvelable','3'],
+    ['renovation|mise en place de coupe veille','3'],
+    ['neuf|bois issu d une ressource locale parois horizontales et toitures','3'],
+    ['neuf|recyclage et gestion des dechets niveau a','2'],
+    ['neuf|raccord eau chaude pour lave linge et ou lave vaisselle','3'],
+    ['neuf|recyclage et gestion des dechets niveau c','2'],
+    ['renovation|installation de cables ou fils blindes','4'],
+    ['renovation|mention gestion globale du batiment','1'],
+    ['renovation|qualite de l air interieur suivi','4']
+  ]);
+  const LEGACY_TITLES=new Set([...LEGACY_TARGETS.keys()].map(k=>k.split('|')[1]));
   let targetCatalogIndexCache=null;
   function targetCatalogIndex(){
     if(targetCatalogIndexCache)return targetCatalogIndexCache;
     const byKindTitle=new Map(),byTitle=new Map(),ambiguous=new Set();
     catalog().forEach(c=>{
       const t=String(c.cibleCode||'');if(!/^[1-4]$/.test(t))return;
-      const title=norm(c.title||'');if(!title)return;
+      const title=titleKey(c.title||'');if(!title)return;
       byKindTitle.set(`${norm(c.kind)}|${title}`,t);
       if(byTitle.has(title)&&byTitle.get(title)!==t)ambiguous.add(title);else byTitle.set(title,t);
     });
     ambiguous.forEach(k=>byTitle.delete(k));
     targetCatalogIndexCache={byKindTitle,byTitle};return targetCatalogIndexCache;
   }
-  function rowTarget(r){
-    // La cible sémantique du référentiel 2026 est prioritaire quand le titre est reconnu exactement.
-    // Cela corrige les anciennes numérotations (ex. 4.B.2) et les colonnes Thème historiques incohérentes.
-    const idx=targetCatalogIndex();
-    const labels=[r.requirement,r.associatedRequirementReferenceTitle,r.requirementLabel,r.requirementReference].map(v=>norm(reqLabel(v))).filter(Boolean);
+  // V6.72 : titres comparés sans guillemets ni ponctuation (« Charte « Chantier… » » = Charte "Chantier…" = Charte Chantier…).
+  const titleKey=v=>norm(v).replace(/[^a-z0-9+]+/g,' ').replace(/\s+/g,' ').trim();
+  // Intitulé sans son numéro, y compris les numérotations anciennes (« 7.1 - », « 10.3.1.A - », « 4.C.1 - »).
+  const bareTitle=v=>reqLabel(v).replace(/^\s*\d{1,2}(?:\.[A-Za-z0-9]{1,3}){1,3}\s*[-.–—:]\s*/,'').trim();
+  // Versions datées du référentiel (« Version du JJ/MM/AAAA », 2022 et après) : même structure en 4 cibles que 2026.
+  // Les anciennes versions à lettre (A à O) ont une autre numérotation (« 3.1 » n'y veut pas dire cible 3).
+  // Seules les versions à lettre (« Version M ») sont traitées comme anciennes ; date ou version vide = numérotation actuelle.
+  const datedVersion=r=>!/^version\s+[a-z]$/.test(norm(r.referentialVersion));
+  const catalogTarget=(r,idx)=>{
+    const labels=[r.requirement,r.associatedRequirementReferenceTitle,r.requirementLabel,r.requirementReference].map(v=>titleKey(bareTitle(v))).filter(Boolean);
     for(const label of labels){const byKind=idx.byKindTitle.get(`${norm(r.nature)}|${label}`);if(byKind)return byKind;const any=idx.byTitle.get(label);if(any)return any;}
-    const direct=[r.target,r.requirementCode,r.requirementNumber,r.associatedRequirementReferenceTitle,r.requirement,r.requirementReference,r.requirementLabel];
-    for(const v of direct){const t=targetFromText(v);if(t)return t;}
-    return themeNo(r.theme);
+    return '';
+  };
+  const numberTarget=r=>{for(const v of [r.requirementCode,r.requirementNumber,r.associatedRequirementReferenceTitle,r.requirement,r.requirementReference,r.requirementLabel]){const t=targetFromText(v);if(t)return t;}return '';};
+  // Tous les intitulés d'une ligne (référence, nom associé, intitulé) : une même exigence change parfois d'intitulé de référence d'une version à l'autre.
+  const requirementKeys=r=>[...new Set([r.associatedRequirementReferenceTitle,r.requirementLabel,r.requirement,r.requirementReference].map(v=>titleKey(bareTitle(v))).filter(k=>k&&!/^\d/.test(k)))].map(k=>`${norm(r.nature)}|${k}`);
+  const firstIn=(map,r)=>{for(const k of requirementKeys(r)){const t=map.get(k);if(t)return t;}return '';};
+  // Exigences absentes du catalogue 2026 : cible majoritaire de la même exigence (même intitulé) dans le catalogue ou les versions datées, calculée une fois par chargement.
+  let datedTargetCache=null;
+  function datedTargets(){
+    if(datedTargetCache&&datedTargetCache.rows===state.rows)return datedTargetCache.map;
+    const idx=targetCatalogIndex(),votes=new Map();
+    // Référence : cible du catalogue (toute version), sinon numéro d'une version datée ; jamais l'ancien numéro d'une version à lettre.
+    (state.rows||[]).forEach(r=>{const t=catalogTarget(r,idx)||(datedVersion(r)?numberTarget(r):'');if(!t)return;requirementKeys(r).forEach(k=>{const m=votes.get(k)||{};m[t]=(m[t]||0)+1;votes.set(k,m);});});
+    const map=new Map();votes.forEach((m,k)=>map.set(k,Object.entries(m).sort((a,b)=>b[1]-a[1])[0][0]));
+    datedTargetCache={rows:state.rows,map};return map;
+  }
+  const TARGET_CACHE=new WeakMap();
+  function rowTarget(r){
+    if(r&&typeof r==='object'){const c=TARGET_CACHE.get(r);if(c!==undefined&&c.rows===state.rows)return c.t;const t=rowTargetRaw(r);TARGET_CACHE.set(r,{rows:state.rows,t});return t;}
+    return rowTargetRaw(r);
+  }
+  function rowTargetRaw(r){
+    // La cible sémantique du référentiel 2026 est prioritaire quand le titre est reconnu (sans tenir compte des guillemets).
+    // Cela corrige les anciennes numérotations (ex. 3.1 en version M) et les colonnes Thème historiques incohérentes.
+    const idx=targetCatalogIndex();
+    const fromCatalog=catalogTarget(r,idx);if(fromCatalog)return fromCatalog;
+    const fromDated=firstIn(datedTargets(),r);if(fromDated)return fromDated;
+    // Version datée : sa numérotation suit les 4 cibles. Version à lettre sans équivalent : non classée (jamais l'ancien numéro).
+    // (r.target = cible devinée par le script d'après le même numéro : retenue seulement pour une version datée.)
+    if(datedVersion(r))return numberTarget(r)||targetFromText(r.target)||themeNo(r.theme);
+    return firstIn(LEGACY_TARGETS,r);
   }
   function words(v){return new Set(norm(v).replace(/[^a-z0-9à-ÿ]+/gi,' ').split(/\s+/).filter(x=>x.length>2));}
   function similarity(a,b){
@@ -309,7 +370,11 @@
     const kinds=uniq(rr.map(r=>r.nature));if(kinds.length===1&&candidates.some(x=>x.kind===kinds[0]))return kinds[0];
     return candidates[0]?.kind||'';
   }
-  function infoButton(name){return `<button type="button" class="req-info-btn" data-req-info="${attr(enc(name))}" title="Information sur cette exigence" aria-label="Information sur ${attr(name)}">i</button>`;}
+  // V6.72 : repère des exigences qui n'existent que dans les anciennes versions du référentiel (effectif faible normal).
+  const isLegacyRequirement=name=>LEGACY_TITLES.has(titleKey(bareTitle(name)));
+  const LEGACY_HELP='Exigence des anciennes versions du référentiel (versions A à O, avant 2022), absente du référentiel en vigueur : seules les opérations évaluées sur ces versions la portent, d’où un chiffre bas.';
+  function legacyBadge(name){return isLegacyRequirement(name)?`<span class="req-legacy" title="${attr(LEGACY_HELP)}">ancienne version</span>`:'';}
+  function infoButton(name){return legacyBadge(name)+`<button type="button" class="req-info-btn" data-req-info="${attr(enc(name))}" title="Information sur cette exigence" aria-label="Information sur ${attr(name)}">i</button>`;}
   function bars(items,maxItems=10,clickType='requirement',denominator=0){
     const top=items.slice(0,maxItems),mx=Math.max(1,...top.map(x=>x.count)),base=Math.max(0,Number(denominator)||0);
     if(!top.length)return '<div class="obs-empty">Aucune donnée sur cette sélection.</div>';
