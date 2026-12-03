@@ -11,6 +11,12 @@
 (() => {
   'use strict';
 
+  const loaderScript = document.currentScript;
+  const sceneAddress = loaderScript?.src
+    ? new URL('assets/obs-loader-3d/scene.js?v=1', loaderScript.src).href
+    : null;
+  let sceneAsset;
+
   const W = 640, H = 300, GROUND = 222;
   const C = {
     green: '#06402b', green2: '#16864f', leaf: '#5aa86f', leaf2: '#3f8f5a',
@@ -38,7 +44,7 @@
   const INTAKE = { x: BAR.x - 22, y: BAR.y - 26 };   // capteur de CO₂ relié à la barre
 
   const ui = {
-    el: null, canvas: null, ctx: null, raf: 0, last: 0, t: 0, visible: false, openTimer: 0, closeTimer: 0,
+    el: null, canvas: null, ctx: null, scene: null, sceneHost: null, sceneUnavailable: false, raf: 0, last: 0, t: 0, visible: false, openTimer: 0, closeTimer: 0,
     target: 0, shown: 0, known: false, onEnter: null, failed: false, loaded: false,
     phases: null, phaseKey: '', puffs: [], flow: [], spawn: 0, sparks: [], tech: { x: 280, dir: -1 }, birds: [],
     truck: null, delivered: {}, dust: []
@@ -51,12 +57,20 @@
     el.innerHTML = `<div class="obs-loader-card" role="dialog" aria-modal="true" aria-labelledby="obsLoaderTitle" aria-describedby="obsLoaderStatus">
   <div class="obs-loader-head"><span class="obs-loader-kicker">OBSERVATOIRE PRESTATERRE</span><h2 id="obsLoaderTitle">Chargement des données</h2></div>
   <canvas width="${W}" height="${H}" aria-hidden="true"></canvas>
+  <div class="obs-loader-scene-3d" data-obs-3d-host hidden aria-hidden="true">
+    <canvas></canvas>
+    <div class="obs-loader-scene-hud">
+      <span data-obs-3d-caption>Diagnostic thermique</span>
+      <span class="obs-loader-scene-meter">CO₂ capté<span class="obs-loader-scene-track"><span></span></span></span>
+    </div>
+  </div>
   <div class="obs-loader-phases" data-loader-phases hidden></div>
   <div class="obs-loader-foot"><span class="obs-loader-status" id="obsLoaderStatus" data-loader-status role="status" aria-live="polite">Connexion à la source…</span><span class="obs-loader-pct" data-loader-pct>0 %</span></div>
   <div class="obs-loader-actions"><button type="button" class="obs-loader-hide" data-loader-hide>Continuer en arrière-plan</button><button type="button" class="obs-loader-close" data-loader-close hidden>Fermer</button></div>
 </div>`;
     document.body.appendChild(el);
     ui.el = el; ui.canvas = el.querySelector('canvas');
+    ui.sceneHost = el.querySelector('[data-obs-3d-host]');
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     ui.canvas.width = W * dpr; ui.canvas.height = H * dpr;
     ui.ctx = ui.canvas.getContext('2d'); ui.ctx.scale(dpr, dpr);
@@ -862,13 +876,17 @@
   function frame(now) {
     if (!ui.visible) return;
     const dt = Math.min(0.05, Math.max(0, (now - (ui.last || now)) / 1000)); ui.last = now; ui.t += dt;
-    // Progression affichée : suit la progression réelle (toutes phases confondues) et avance doucement
-    // entre deux blocs reçus, sans jamais dépasser la phase en cours ni atteindre 100 % avant la fin.
-    const cap = ui.loaded ? 1 : Math.min(phaseEnd() - 0.01, ui.target + 0.05, 0.98);
-    const goal = Math.max(ui.target, Math.min(cap, ui.shown + dt * 0.006));
-    ui.shown += (Math.max(ui.shown, goal) - ui.shown) * Math.min(1, dt * 3);
-    if (ui.loaded && !ui.failed) ui.shown = Math.max(ui.shown, Math.min(1, ui.shown + dt * 1.2));
-    const r = clamp(ui.shown), ctx = ui.ctx, t = ui.t, still = reduced();
+    // Le pont fixe l’avancement. L’animation ne fait jamais progresser le chargement.
+    const complete = ui.loaded && !ui.failed;
+    ui.shown = complete ? 1 : Math.min(.999, ui.target);
+    const pct = ui.known || complete ? `${complete ? 100 : Math.floor(ui.shown * 100)} %` : '…';
+    const pe = ui.el.querySelector('[data-loader-pct]');
+    if (pe.textContent !== pct) pe.textContent = pct;
+    if (drawScene(now, complete)) {
+      ui.raf = requestAnimationFrame(frame);
+      return;
+    }
+    const r = ui.shown, ctx = ui.ctx, t = ui.t, still = reduced();
     ctx.clearRect(0, 0, W, H);
     sky(ctx, r, still ? 0 : t);
     backdrop(ctx, r);
@@ -931,8 +949,6 @@
     }
     bar(ctx, r, t);
     stagePill(ctx, r);
-    const pct = Math.round(r * 100);
-    const pe = ui.el.querySelector('[data-loader-pct]'); if (pe.textContent !== `${pct} %`) pe.textContent = `${pct} %`;
     ui.raf = requestAnimationFrame(frame);
   }
 
@@ -944,7 +960,6 @@
     for (const p of ui.phases) { const from = acc / total; acc += p.weight; if (p.key === key) return { from, to: acc / total }; }
     return { from: 0, to: 1 };
   }
-  function phaseEnd() { return ui.phases ? phaseBounds(ui.phaseKey).to : 1; }
   function renderPhases() {
     const el = ui.el?.querySelector('[data-loader-phases]'); if (!el) return;
     el.hidden = !ui.phases;
@@ -954,12 +969,54 @@
   }
   function setTarget(ratio) { if (Number.isFinite(ratio)) { ui.known = true; ui.target = Math.max(ui.target, clamp(ratio)); } }
 
+  // --------------------------------------------------------------- rendu 3D facultatif
+  function loadSceneAsset() {
+    if (window.NEWOSB_SCENE_3D) return Promise.resolve(window.NEWOSB_SCENE_3D);
+    if (!sceneAsset) {
+      sceneAsset = new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = sceneAddress;
+        script.async = true;
+        script.onload = () => resolve(window.NEWOSB_SCENE_3D || null);
+        script.onerror = () => { script.remove(); resolve(null); };
+        document.head.appendChild(script);
+      }).then((factory) => {
+        if (!factory) sceneAsset = null;
+        return factory;
+      });
+    }
+    return sceneAsset;
+  }
+  function prepareScene() {
+    if (!sceneAddress || reduced() || ui.sceneUnavailable || ui.scene) return;
+    loadSceneAsset().then((factory) => {
+      if (!factory || !ui.visible || ui.loaded || ui.scene || reduced()) return;
+      try { ui.scene = factory.mount(ui.sceneHost); }
+      catch { ui.sceneUnavailable = true; }
+    });
+  }
+  function drawScene(now, complete) {
+    let rendered = false;
+    if (ui.scene && !reduced()) {
+      ui.sceneHost.hidden = false;
+      try {
+        rendered = ui.scene.frame(now, { ratio: ui.known ? ui.shown : null, complete, failed: ui.failed });
+        if (!rendered) ui.sceneUnavailable = true;
+      } catch { ui.sceneUnavailable = true; }
+      if (ui.sceneUnavailable) ui.scene = null;
+    }
+    ui.sceneHost.hidden = !rendered;
+    ui.canvas.hidden = rendered;
+    return rendered;
+  }
+
   // --------------------------------------------------------------- API
   function show() {
     build(); ui.openTimer = 0;
     if (ui.visible) return;
     ui.visible = true; ui.el.hidden = false; ui.last = 0;
     document.documentElement.classList.add('newosb-loader-open');
+    prepareScene();
     ui.raf = requestAnimationFrame(frame);
   }
   function status(text, ratio) {
@@ -975,6 +1032,7 @@
     ui.el.querySelector('[data-loader-close]').hidden = true;
     ui.el.querySelector('[data-loader-hide]').hidden = false;
     ui.el.classList.remove('is-failed', 'is-done');
+    if (ui.scene) ui.scene.reset();
     if (!ui.visible) { ui.target = 0; ui.shown = 0; ui.known = false; ui.puffs = []; ui.flow = []; ui.sparks = []; ui.birds = []; ui.tech = { x: 300, dir: -1 }; ui.truck = null; ui.delivered = {}; ui.dust = []; }
     const phases = Array.isArray(opts.phases) ? opts.phases.filter(p => p && p.key).map(p => ({ key: String(p.key), label: String(p.label || p.key), weight: Math.max(0.01, Number(p.weight) || 1) })) : [];
     ui.phases = phases.length > 1 ? phases : null; ui.phaseKey = ui.phases ? ui.phases[0].key : '';

@@ -1714,3 +1714,14 @@ tr.is-provisional .req-compat-bar i{background:#e0b44d}
 .obs-search-perf{display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;color:inherit;cursor:pointer}.obs-search-perf input{margin:0}
 /* V6.72 — exigence des anciennes versions du référentiel (effectif faible normal) */
 .req-legacy{display:inline-block;flex:0 0 auto;margin:0 6px 0 4px;padding:1px 7px;border-radius:999px;background:#f4efe3;border:1px solid #dccfae;color:#7a5d1c;font:600 10.5px/1.5 inherit;white-space:nowrap;cursor:help;vertical-align:middle}
+
+
+/* Rendu 3D local de l’écran de chargement, avec le Canvas 2D en secours. */
+.obs-loader-card > canvas[hidden], .obs-loader-scene-3d[hidden] { display: none; }
+.obs-loader-scene-3d { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 14px; background: #19271f; }
+.obs-loader-card .obs-loader-scene-3d canvas { display: block; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.obs-loader-scene-hud { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 22px 12px 9px; color: #fff; background: linear-gradient(transparent, #15231cee); text-shadow: 0 1px 2px #122118; font-size: 13px; font-weight: 750; }
+.obs-loader-scene-meter { flex: 0 0 26%; min-width: 62px; color: #e4efcc; font-size: 10px; white-space: nowrap; }
+.obs-loader-scene-track { display: block; height: 4px; overflow: hidden; margin-top: 3px; border-radius: 4px; background: #e4efcc48; }
+.obs-loader-scene-track > span { display: block; height: 100%; transform: scaleX(var(--obs-3d-progress, 0)); transform-origin: left center; background: #cfe7ae; }
+.obs-loader-scene-3d.is-indeterminate .obs-loader-scene-track > span { opacity: 0; }
