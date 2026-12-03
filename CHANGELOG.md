@@ -4,6 +4,11 @@
 
 
 
+## V6.73 — 03/12/2026
+
+- **Obslide › Table des graphiques** : à l’ouverture du générateur, l’Observatoire transmet les sources réellement lues — nom du classeur Google Sheet, onglet, date de modification du classeur, date de lecture, version du script OPERATIONS et, si un complément TotalRecoll est appliqué, sa date d’envoi et les noms des fichiers chargés dans TotalRecoll. Obslide les écrit dans sa « Table des graphiques ».
+- **Écran de chargement** : minuscule ombre fine sous le bord bas du verre du cadran du compteur d’eau.
+
 ## V6.72 — 02/12/2026
 
 - **Exigences › répartition par cible** : une exigence est classée dans la cible du référentiel 2026 même si son intitulé diffère par les guillemets ou la ponctuation (« Charte « Chantier à faibles nuisances » » des versions M / N / O = Charte "Chantier à faibles nuisances"). Avant, l’ancien numéro « 3.1 » la plaçait en cible 3 : les exigences « Chantier à faibles nuisances » (charte, mission de suivi, bilan) sont désormais toutes en cible 2, en Neuf et en Rénovation.

@@ -70,7 +70,11 @@
       if (!contract && !ope && !code) continue;
       buildings.push({ contract, ope, ...(code ? { code } : {}), building: String(b.building ?? '').slice(0, 200), cells });
     }
-    return { buildings, sentAt: typeof data.sentAt === 'string' ? data.sentAt : '', source: 'TotalRecoll' };
+    // V6.73 : noms des fichiers chargés dans TotalRecoll (contrats, sessions / exports ExtracTerre), pour la Table des graphiques d'Obslide.
+    const str = v => (typeof v === 'string' ? v.trim().slice(0, 240) : '');
+    const src = data.sources && typeof data.sources === 'object' ? data.sources : {};
+    const sources = { contracts: str(src.contracts), files: (Array.isArray(src.files) ? src.files : []).map(str).filter(Boolean).slice(0, 200) };
+    return { buildings, sentAt: typeof data.sentAt === 'string' ? data.sentAt : '', source: 'TotalRecoll', sources };
   }
 
   /* rows : lignes du Sheet (objets en-tête → valeur), jamais modifiées.

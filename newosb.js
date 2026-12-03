@@ -362,7 +362,10 @@
     });
     // V6.71 : décompte de toute la base chargée par l'Observatoire, pour qu'Obslide vérifie qu'il a tout reçu (case décochée)
     const all=sourceOperations(), sourceStats={operations:all.length,rows:all.reduce((n,o)=>n+(Array.isArray(o.rawRows)&&o.rawRows.length?o.rawRows.length:1),0),inScope:ops.length};
-    return {operationRows,othersAvailable:true,operationCodes,operationCount:ops.length,sourceStats,requirements:rows.length?{headers:OBSLIDE_REQ_HEADERS,rows,summary:visible.summary,evaluations:visible.evaluations}:null,anonymized:anon,summary:scope?.summary||''};
+    // V6.73 : sources réellement lues (classeur, onglet, dates, complément TotalRecoll) pour la « Table des graphiques » d'Obslide.
+    const rt=runtime()||{},sm=rt.sourceMeta||{},sx=sm.source||{};
+    const sources={observatoireVersion:'V6.73',mode:rt.mode||'',sheet:{spreadsheet:sx.spreadsheet||'',sheet:sx.sheet||rt.sourceTab||'',modifiedAt:sx.modifiedAt||'',readAt:sm.readAt||rt.lastLoadedAt||'',scriptVersion:sm.version||''},recoll:rt.recoll||null};
+    return {operationRows,othersAvailable:true,operationCodes,operationCount:ops.length,sourceStats,sources,requirements:rows.length?{headers:OBSLIDE_REQ_HEADERS,rows,summary:visible.summary,evaluations:visible.evaluations}:null,anonymized:anon,summary:scope?.summary||''};
   }
   async function cloneAsPortableHtml(node){
     const clone=node.cloneNode(true);
