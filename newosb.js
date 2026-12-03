@@ -364,8 +364,14 @@
     const all=sourceOperations(), sourceStats={operations:all.length,rows:all.reduce((n,o)=>n+(Array.isArray(o.rawRows)&&o.rawRows.length?o.rawRows.length:1),0),inScope:ops.length};
     // V6.73 : sources réellement lues (classeur, onglet, dates, complément TotalRecoll) pour la « Table des graphiques » d'Obslide.
     const rt=runtime()||{},sm=rt.sourceMeta||{},sx=sm.source||{};
-    const sources={observatoireVersion:'V6.73',mode:rt.mode||'',sheet:{spreadsheet:sx.spreadsheet||'',sheet:sx.sheet||rt.sourceTab||'',modifiedAt:sx.modifiedAt||'',readAt:sm.readAt||rt.lastLoadedAt||'',scriptVersion:sm.version||''},recoll:rt.recoll||null};
-    return {operationRows,othersAvailable:true,operationCodes,operationCount:ops.length,sourceStats,sources,requirements:rows.length?{headers:OBSLIDE_REQ_HEADERS,rows,summary:visible.summary,evaluations:visible.evaluations}:null,anonymized:anon,summary:scope?.summary||''};
+    // V6.74 : valeurs des filtres globaux pour CHAQUE opération de la base (et indicateur « dans la base » : hors opérations
+    // perdues / abandonnées) — Obslide applique les mêmes filtres et retrouve exactement le panel affiché ici.
+    const OBS_COLS=['year','createdYear','referential','programType','moaGroup','status','moa','region','department','profile','socialZone'];
+    const obsVal={year:o=>String(o.year??''),createdYear:o=>String(o.createdYear??''),referential:o=>o.referential||'',programType:o=>o.programType||PROGRAM_TYPE_MISSING,moaGroup:o=>o.moaGroup||'Non précisé',
+      status:o=>STATUS_LABELS[o.status]||o.status||'',moa:o=>o.moa||'',region:o=>operationRegion(o),department:o=>o.department?`${o.department} · ${departmentName(o.department)}`:'',profile:o=>o.profile||'Non précisé',socialZone:o=>o.socialZone||'Non précisé'};
+    const obsFields={cols:OBS_COLS,rows:all.map(o=>[String(o.code||''),String(o.contractNumber||''),String(o.name||''),isLostAbandonedOperation(o)?0:1,...OBS_COLS.map(k=>{try{return obsVal[k](o);}catch{return '';}})])};
+    const sources={observatoireVersion:'V6.74',mode:rt.mode||'',sheet:{spreadsheet:sx.spreadsheet||'',sheet:sx.sheet||rt.sourceTab||'',modifiedAt:sx.modifiedAt||'',readAt:sm.readAt||rt.lastLoadedAt||'',scriptVersion:sm.version||''},recoll:rt.recoll||null};
+    return {operationRows,othersAvailable:true,operationCodes,operationCount:ops.length,sourceStats,sources,obsFields,requirements:rows.length?{headers:OBSLIDE_REQ_HEADERS,rows,summary:visible.summary,evaluations:visible.evaluations}:null,anonymized:anon,summary:scope?.summary||''};
   }
   async function cloneAsPortableHtml(node){
     const clone=node.cloneNode(true);

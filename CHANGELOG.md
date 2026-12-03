@@ -4,6 +4,11 @@
 
 
 
+## V6.74 — 03/12/2026
+
+- **Obslide › filtres Observatoire** : à l’ouverture du générateur, l’Observatoire transmet, pour chaque opération de sa base, les valeurs de ses filtres globaux (année de certification, année de création, référentiel, type de programme, groupe MOA, avancement, maître d’ouvrage, région, département, profil, zonage) et le fait qu’elle soit dans sa base (hors opérations perdues ou abandonnées). Obslide applique les mêmes filtres, slide par slide, et retrouve exactement le panel affiché dans l’Observatoire.
+- **Écran de chargement** : minuscule point de reflet sur le bord droit du verre du cadran du compteur d’eau.
+
 ## V6.73 — 03/12/2026
 
 - **Obslide › Table des graphiques** : à l’ouverture du générateur, l’Observatoire transmet les sources réellement lues — nom du classeur Google Sheet, onglet, date de modification du classeur, date de lecture, version du script OPERATIONS et, si un complément TotalRecoll est appliqué, sa date d’envoi et les noms des fichiers chargés dans TotalRecoll. Obslide les écrit dans sa « Table des graphiques ».

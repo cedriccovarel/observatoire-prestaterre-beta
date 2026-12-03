@@ -20,6 +20,7 @@ qualité du rendu, nouvel élément, mouvement plus vivant, accessibilité, perf
 |---|---|
 | V6.22 | Écran de chargement : bâtiment de 1955, technicien, CO₂ capté dans la barre. |
 | V6.23 | Chantier en 5 étapes, ciel qui s'éclaircit, arbres, oiseaux ; barre unique OPERATIONS + RAPPORT. |
+| V6.74 | Minuscule point de reflet sur le bord droit du verre du cadran du compteur d'eau. |
 | V6.73 | Minuscule ombre fine sous le bord bas du verre du cadran du compteur d'eau. |
 | V6.72 | Minuscule reflet clair sur le verre du cadran du compteur d'eau. |
 | V6.69 | Minuscule ombre portée sous le reflet du point de rouille. |
