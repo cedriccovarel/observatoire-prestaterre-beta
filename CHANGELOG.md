@@ -4,6 +4,10 @@
 
 
 
+## Script Exigences 06.19 — 03/12/2026 (Apps Script seulement, site inchangé)
+
+- **Envoi depuis TotalRecoll** : le script Exigences accepte la publication de l’export Salesforce des exigences (modes publishbegin / publishchunk / publishcommit, même clé d’accès que l’Observatoire). Les lignes passent par un onglet masqué de transit ; au dernier moment seulement, RAPPORT est copié dans l’onglet masqué RAPPORT_SAUVEGARDE puis remplacé. Un fichier sans colonne d’exigence reconnue est refusé. À redéployer (Gérer les déploiements → nouvelle version).
+
 ## V6.74 — 03/12/2026
 
 - **Obslide › filtres Observatoire** : à l’ouverture du générateur, l’Observatoire transmet, pour chaque opération de sa base, les valeurs de ses filtres globaux (année de certification, année de création, référentiel, type de programme, groupe MOA, avancement, maître d’ouvrage, région, département, profil, zonage) et le fait qu’elle soit dans sa base (hors opérations perdues ou abandonnées). Obslide applique les mêmes filtres, slide par slide, et retrouve exactement le panel affiché dans l’Observatoire.

@@ -15,6 +15,10 @@
  * Transport : uniquement le pont HtmlService (popup ou iframe) + google.script.run.
  * Plus de lecture directe en GET, JSON ou JSONP (V6.14). Un ping public minimal reste disponible.
  *
+* V06.19 : publication depuis TotalRecoll (modes publishbegin / publishchunk / publishcommit, même clé d'accès) :
+ *   l'export Salesforce des exigences remplace l'onglet RAPPORT ; l'ancien contenu est d'abord copié dans l'onglet
+ *   masqué RAPPORT_SAUVEGARDE (remplacé à chaque publication). Une publication interrompue ne touche jamais RAPPORT.
+ *
  * Principes conservés : l'ordre des colonnes n'a aucune importance ; les colonnes sont reconnues
  * par leur intitulé et des alias ; aucune colonne optionnelle ne bloque l'export.
  */
@@ -23,7 +27,7 @@ const NEWOSB_EXIGENCES_CONFIG = {
   SHEET_NAME: 'RAPPORT',
   HEADER_ROW: 1,
   FIRST_DATA_ROW: 2,
-  VERSION: '06.18',
+  VERSION: '06.19',
   SERVICE: 'NEWOSB EXIGENCES',
   CHUNK_SIZE: 1500,
   MAX_CHUNK_SIZE: 3000,
@@ -64,6 +68,7 @@ function newosbExigencesBridgeRequest(params) {
     if (!access.ok) return { ok: false, authError: true, service: service, version: version, error: access.error };
     const mode = String(input.mode || '').toLowerCase();
     if (mode === 'ping') return { ok: true, service: service, version: version, generatedAt: new Date().toISOString() };
+    if (mode === 'publishbegin' || mode === 'publishchunk' || mode === 'publishcommit') return newosbExigencesPublish_(mode, input);
     if (mode === 'meta') {
       const ctx = newosbExigencesContext_();
       return {
@@ -82,6 +87,91 @@ function newosbExigencesBridgeRequest(params) {
     return { ok: false, service: service, version: version, error: 'Mode inconnu.' };
   } catch (error) {
     return { ok: false, service: service, version: version, error: String(error && error.message ? error.message : error) };
+  }
+}
+
+// -----------------------------------------------------------------------------
+// V06.19 - Publication TotalRecoll -> onglet RAPPORT (même principe que le script OPERATIONS V6.66)
+// -----------------------------------------------------------------------------
+const NEWOSB_EXIG_PUBLISH = { STAGING: 'RAPPORT_PUBLICATION', BACKUP: 'RAPPORT_SAUVEGARDE', STATE: 'NEWOSB_EXIG_PUBLISH_STATE', MAX_COLUMNS: 400, MAX_ROWS: 200000, MAX_CHUNK: 1000, BLOCK: 2000 };
+
+function newosbExigencesPublishCell_(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number') return isFinite(v) ? v : '';
+  if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
+  const s = String(v).slice(0, 50000);
+  // Une valeur commençant par = + - @ serait lue comme une formule : elle est gardée comme texte (sauf nombre négatif).
+  return /^[=+@]/.test(s) || (/^-/.test(s) && !/^-\d/.test(s)) ? "'" + s : s;
+}
+function newosbExigencesPublishSize_(sheet, rows, cols) {
+  if (sheet.getMaxRows() < rows) sheet.insertRowsAfter(sheet.getMaxRows(), rows - sheet.getMaxRows());
+  if (sheet.getMaxColumns() < cols) sheet.insertColumnsAfter(sheet.getMaxColumns(), cols - sheet.getMaxColumns());
+}
+function newosbExigencesPublishCopy_(from, to, rows, cols) {
+  newosbExigencesPublishSize_(to, rows, cols);
+  for (let r = 1; r <= rows; r += NEWOSB_EXIG_PUBLISH.BLOCK) {
+    const n = Math.min(NEWOSB_EXIG_PUBLISH.BLOCK, rows - r + 1);
+    const values = from.getRange(r, 1, n, cols).getValues().map(function(row) { return row.map(newosbExigencesPublishCell_); });
+    to.getRange(r, 1, n, cols).setNumberFormat('@').setValues(values);
+  }
+}
+function newosbExigencesPublish_(mode, params) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Publication déjà en cours : réessaie dans un instant.');
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet(), props = PropertiesService.getScriptProperties();
+    const loadState = function() { try { return JSON.parse(props.getProperty(NEWOSB_EXIG_PUBLISH.STATE) || 'null'); } catch (e) { return null; } };
+    if (mode === 'publishbegin') {
+      const headers = Array.isArray(params.headers) ? params.headers.map(function(h) { return String(h == null ? '' : h).trim(); }) : [];
+      const total = Number(params.total);
+      if (!headers.length || headers.length > NEWOSB_EXIG_PUBLISH.MAX_COLUMNS) throw new Error('En-têtes invalides (1 à ' + NEWOSB_EXIG_PUBLISH.MAX_COLUMNS + ' colonnes).');
+      // Mêmes règles de lecture que l'Observatoire : il faut au moins une colonne qui identifie l'exigence.
+      const cols = newosbExigencesResolveCols_(headers, newosbExigencesHeaderIndex_(headers)).cols;
+      if (![cols.associatedRequirementName, cols.associatedRequirementReferenceTitle, cols.title, cols.name, cols.description, cols.requirementReference, cols.requirementCode, cols.requirementNumber].some(function(i) { return i >= 0; }))
+        throw new Error('Aucune colonne d’exigence reconnue (Exigence associée: Nom, Intitulé, Code d’exigence…) : publication refusée.');
+      if (!(total >= 1 && total <= NEWOSB_EXIG_PUBLISH.MAX_ROWS && Math.floor(total) === total)) throw new Error('Nombre de lignes invalide.');
+      let staging = ss.getSheetByName(NEWOSB_EXIG_PUBLISH.STAGING);
+      if (staging) ss.deleteSheet(staging);
+      staging = ss.insertSheet(NEWOSB_EXIG_PUBLISH.STAGING);
+      staging.hideSheet();
+      newosbExigencesPublishSize_(staging, total + 1, headers.length);
+      staging.getRange(1, 1, 1, headers.length).setNumberFormat('@').setValues([headers.map(newosbExigencesPublishCell_)]);
+      const state = { id: Utilities.getUuid(), total: total, received: 0, cols: headers.length, startedAt: Date.now(), file: String(params.file || '').slice(0, 200) };
+      props.setProperty(NEWOSB_EXIG_PUBLISH.STATE, JSON.stringify(state));
+      let current = 0; try { const r = ss.getSheetByName(NEWOSB_EXIGENCES_CONFIG.SHEET_NAME); current = r ? Math.max(0, r.getLastRow() - 1) : 0; } catch (e) {}
+      return { ok: true, id: state.id, total: total, columns: headers.length, currentRows: current, version: NEWOSB_EXIGENCES_CONFIG.VERSION };
+    }
+    const state = loadState();
+    if (!state || state.id !== String(params.id || '')) throw new Error('Publication inconnue ou expiree : relance la publication.');
+    const staging = ss.getSheetByName(NEWOSB_EXIG_PUBLISH.STAGING);
+    if (!staging) throw new Error('Onglet de transit introuvable : relance la publication.');
+    if (mode === 'publishchunk') {
+      const rows = Array.isArray(params.rows) ? params.rows : [];
+      if (Number(params.offset) !== state.received) throw new Error('Bloc hors sequence (attendu a partir de la ligne ' + state.received + ').');
+      if (!rows.length || rows.length > NEWOSB_EXIG_PUBLISH.MAX_CHUNK || state.received + rows.length > state.total) throw new Error('Bloc de lignes invalide.');
+      const values = rows.map(function(row) { const r = Array.isArray(row) ? row.slice(0, state.cols) : []; while (r.length < state.cols) r.push(''); return r.map(newosbExigencesPublishCell_); });
+      staging.getRange(2 + state.received, 1, values.length, state.cols).setNumberFormat('@').setValues(values);
+      state.received += values.length;
+      props.setProperty(NEWOSB_EXIG_PUBLISH.STATE, JSON.stringify(state));
+      return { ok: true, received: state.received, total: state.total };
+    }
+    // publishcommit
+    if (state.received !== state.total) throw new Error('Publication incomplète : ' + state.received + ' lignes reçues sur ' + state.total + '.');
+    let rapport = ss.getSheetByName(NEWOSB_EXIGENCES_CONFIG.SHEET_NAME);
+    if (!rapport) rapport = ss.insertSheet(NEWOSB_EXIGENCES_CONFIG.SHEET_NAME);
+    let backup = ss.getSheetByName(NEWOSB_EXIG_PUBLISH.BACKUP);
+    if (backup) ss.deleteSheet(backup);
+    backup = ss.insertSheet(NEWOSB_EXIG_PUBLISH.BACKUP);
+    backup.hideSheet();
+    const oldRows = rapport.getLastRow(), oldCols = rapport.getLastColumn();
+    if (oldRows && oldCols) newosbExigencesPublishCopy_(rapport, backup, oldRows, oldCols);
+    rapport.clear();
+    newosbExigencesPublishCopy_(staging, rapport, state.total + 1, state.cols);
+    ss.deleteSheet(staging);
+    props.deleteProperty(NEWOSB_EXIG_PUBLISH.STATE);
+    return { ok: true, published: true, rows: state.total, columns: state.cols, backupRows: Math.max(0, oldRows - 1), backupSheet: NEWOSB_EXIG_PUBLISH.BACKUP, publishedAt: new Date().toISOString() };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
   }
 }
 
